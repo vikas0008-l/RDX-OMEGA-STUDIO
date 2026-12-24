@@ -7,6 +7,7 @@ permissions:
   contents: write
 env:
   SERVER_URL: https://hacker.tail144ba6.ts.net
+  APP_NAME: RDX Omega Chat Live
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -19,7 +20,11 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - name: Build APK
+      - name: Use fixed signing key
+        run: |
+          mkdir -p ~/.android
+          cp debug.keystore ~/.android/debug.keystore
+      - name: Create Android project
         run: |
           unzip -oq rdx.zip -d app
           cd app
@@ -27,10 +32,24 @@ jobs:
           npx vite build
           npm install --legacy-peer-deps @capacitor/core@8 @capacitor/android@8 @capacitor/cli@8
           rm -rf capacitor.config.* android
-          echo "{\"appId\":\"com.triflow.studio\",\"appName\":\"RDX\",\"webDir\":\"dist\",\"server\":{\"url\":\"$SERVER_URL\"}}" > capacitor.config.json
+          echo "{\"appId\":\"com.triflow.studio\",\"appName\":\"$APP_NAME\",\"webDir\":\"dist\",\"server\":{\"url\":\"$SERVER_URL\"}}" > capacitor.config.json
           npx cap add android
           sed -i 's#</manifest>#<uses-permission android:name="android.permission.CAMERA"/><uses-permission android:name="android.permission.RECORD_AUDIO"/><uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/></manifest>#' android/app/src/main/AndroidManifest.xml
-          cd android
+          sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/" android/app/build.gradle
+      - name: Set app icon
+        run: |
+          RES=app/android/app/src/main/res
+          for p in mdpi:48:108 hdpi:72:162 xhdpi:96:216 xxhdpi:144:324 xxxhdpi:192:432; do
+            IFS=: read d s f <<< "$p"
+            m=$RES/mipmap-$d
+            convert icon.png -resize ${s}x${s} $m/ic_launcher.png
+            cp $m/ic_launcher.png $m/ic_launcher_round.png
+            convert icon.png -resize $((f*68/100))x$((f*68/100)) -background black -gravity center -extent ${f}x${f} $m/ic_launcher_foreground.png
+          done
+          sed -i 's/#FFFFFF/#000000/I' $RES/values/ic_launcher_background.xml
+      - name: Build APK
+        run: |
+          cd app/android
           ./gradlew assembleDebug
       - name: Create Release
         env:
