@@ -7,7 +7,7 @@ permissions:
   contents: write
 env:
   SERVER_URL: https://hacker.tail144ba6.ts.net
-  APP_NAME: RDX Omega Chat Live
+  APP_NAME: RDX Chat Love
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -20,19 +20,28 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      - name: Use fixed signing key
+        run: |
+          mkdir -p ~/.android
+          cp debug.keystore ~/.android/debug.keystore
       - name: Create Android project
         run: |
           unzip -oq rdx.zip -d app
           cd app
           npm install --include=dev --legacy-peer-deps
+          mkdir -p public
+          echo "<meta charset=utf-8><meta name=viewport content='width=device-width'><body style='background:#000;color:#fff;text-align:center;font-family:sans-serif;padding-top:40vh'><h2>Net off hai ya server band hai</h2><a style='color:#3f3;font-size:20px' href='$SERVER_URL'>Dobara try karein</a>" > public/offline.html
           npx vite build
           npm install --legacy-peer-deps @capacitor/core@8 @capacitor/android@8 @capacitor/cli@8
           rm -rf capacitor.config.* android
-          echo "{\"appId\":\"com.triflow.studio\",\"appName\":\"$APP_NAME\",\"webDir\":\"dist\",\"server\":{\"url\":\"$SERVER_URL\"}}" > capacitor.config.json
+          echo "{\"appId\":\"com.triflow.studio\",\"appName\":\"$APP_NAME\",\"webDir\":\"dist\",\"server\":{\"url\":\"$SERVER_URL\",\"errorPath\":\"offline.html\"}}" > capacitor.config.json
           npx cap add android
           sed -i 's#</manifest>#<uses-permission android:name="android.permission.CAMERA"/><uses-permission android:name="android.permission.RECORD_AUDIO"/><uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/></manifest>#' android/app/src/main/AndroidManifest.xml
+          sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/" android/app/build.gradle
       - name: Set app icon
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq imagemagick
           RES=app/android/app/src/main/res
           for p in mdpi:48:108 hdpi:72:162 xhdpi:96:216 xxhdpi:144:324 xxxhdpi:192:432; do
             IFS=: read d s f <<< "$p"
@@ -50,4 +59,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v${{ github.run_number }}" app/android/app/build/outputs/apk/debug/app-debug.apk --title "RDX Build ${{ github.run_number }}" --generate-notes
+          cp app/android/app/build/outputs/apk/debug/app-debug.apk RDX-Chat-Love.apk
+          gh release create "v${{ github.run_number }}" RDX-Chat-Love.apk --title "RDX Build ${{ github.run_number }}" --generate-notes
