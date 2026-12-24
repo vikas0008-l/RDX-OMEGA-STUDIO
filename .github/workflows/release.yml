@@ -5,6 +5,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+env:
+  SERVER_URL: https://hacker.tail144ba6.ts.net
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -19,12 +21,6 @@ jobs:
           java-version: 21
       - name: Build APK
         run: |
-          SERVER_URL="$(tr -d ' \r\n' < server-url.txt)"
-          case "$SERVER_URL" in
-            *YAHAN*) echo "::error::server-url.txt me apna link likhein"; exit 1 ;;
-            https://*) ;;
-            *) echo "::error::link https:// se shuru hona chahiye"; exit 1 ;;
-          esac
           unzip -oq rdx.zip -d app
           cd app
           npm install --include=dev --legacy-peer-deps
